@@ -927,7 +927,8 @@ lium quote cosmic-hawk-f2 --hours 24 --gpus 1 --volume-gb 200 --format json
 
 `lium job run` rents a pod, runs one command within a budget and a deadline, copies the outputs back
 and removes the pod. The removal is scheduled on the server at the earlier limit right after the
-rent, so it holds when this process exits. The budget is approximate: charges can go past it.
+rent, so it holds when this process exits. A crash during the rent can still leave a pod without
+it: check `lium ps`. The budget is approximate: charges can go past it.
 Outputs are copied back after a failure or a timeout too.
 
 ```bash
@@ -939,7 +940,9 @@ lium job run "nvidia-smi" --gpu H100 --budget 1 --deadline 10m --format json | j
 ```
 
 Exit codes: 0 success, the command's own code when it failed, 124 when the budget or the deadline
-stopped it, 1 otherwise.
+stopped it, 1 otherwise. **An output file over 10 GiB is not copied back, and the exit code is still
+0:** the pod is removed with it. Look for `not copied` in the output (`missing_outputs` in `--format json`), and send big results to
+your own storage from inside the command.
 
 ## lium record
 
@@ -994,7 +997,7 @@ and if it is not there, contact support with the idempotency key the command pri
 
 Serve Lium as a local MCP server over stdio, with the tools `list_gpus`, `rent_pod`, `list_pods`,
 `run_command`, `remove_pod` and `get_balance`. It uses the API key `lium init` saved, or
-`LIUM_API_KEY`.
+`LIUM_API_KEY`. It needs the `mcp` extra: `pip install -U "lium.io[mcp]"`.
 
 ```json
 {"mcpServers": {"lium": {"command": "lium", "args": ["mcp"]}}}
