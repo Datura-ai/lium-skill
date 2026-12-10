@@ -911,6 +911,95 @@ lium clusters show job --hostfile     # members, overlay IPs, mpirun hostfile
 lium clusters rm job -y               # remove every member
 ```
 
+## lium quote
+
+Quote a job on a node before you rent it: compute, volume and backup at the rates billing charges.
+NODE is a row number from the last `lium ls`, a node HUID or a UUID. Nothing is reserved, and no
+API key is needed. Egress is billed at what AWS charges, so the quote has no amount for it.
+
+```bash
+lium quote 1 --hours 2
+lium quote cosmic-hawk-f2 --hours 24 --gpus 1 --volume-gb 200 --format json
+#  --hours (required)  --gpus (default: the node's free GPUs, as `lium up` rents)  --volume-gb  --backup-gb
+```
+
+## lium job
+
+`lium job run` rents a pod, runs one command within a budget and a deadline, copies the outputs back
+and removes the pod. The removal is scheduled on the server at the earlier limit right after the
+rent, so it holds when this process exits. The budget is approximate: charges can go past it.
+Outputs are copied back after a failure or a timeout too.
+
+```bash
+lium job run "python train.py" --gpu H100 --budget 5 --deadline 1h \
+    --input train.py:/root/train.py --output /root/model.pt:model.pt
+lium job run "nvidia-smi" --gpu H100 --budget 1 --deadline 10m --format json | jq .status
+#  --gpu and --budget (USD) and --deadline (seconds, 30m, 2h) are required; --count  --env KEY=VALUE
+#  --max-price-per-gpu-hour  --input/--output are repeatable
+```
+
+Exit codes: 0 success, the command's own code when it failed, 124 when the budget or the deadline
+stopped it, 1 otherwise.
+
+## lium record
+
+Show what a pod ran on and what it cost, to repeat or cite the run: the GPU, the image (with its
+digest when the template pins one), the node's driver, CUDA and interconnect, start and end, why
+it ended, and what the ledger charged. A pod UUID works after the pod is removed; a running pod
+also takes its name, HUID or `lium ps` row.
+
+```bash
+lium record 1
+lium record 3f2b9c1e-8a4d-4b6e-9f10-2c3d4e5f6a7b --format json | jq .launch_snapshot
+```
+
+## lium reset-gpu
+
+Reset a pod's hung GPUs without a new pod. It stops every process in the pod (also when you name
+one GPU), resets the GPUs and starts the pod again. Files stay.
+
+```bash
+lium reset-gpu my-pod
+lium reset-gpu my-pod --gpu 0 --gpu 2      # GPU index as nvidia-smi shows it in the pod
+lium reset-gpu my-pod --yes --json         # --yes is required when stdin is not a terminal
+```
+
+## lium gpu-clocks
+
+Lock a pod's GPU core clock to a range in MHz, or put it back to the driver default. Nothing in
+the pod is stopped.
+
+```bash
+lium gpu-clocks my-pod --lock 1400,1800
+lium gpu-clocks my-pod --lock 1400,1800 --gpu 0 --gpu 1
+lium gpu-clocks my-pod --reset --json
+```
+
+## lium transfer
+
+Send USD from your balance to another account, by e-mail or account id. The API key needs the
+`billing` scope. It asks first; `--yes` skips the question, and `--json` needs `--yes`.
+
+```bash
+lium transfer friend@example.com 25
+lium transfer 3f1c...-uuid 10 --note "GPU hours" --yes --json
+```
+
+Errors exit non-zero with the API's code: `self_transfer`, `insufficient_balance`,
+`recipient_unavailable`. **Exit 6 (`transfer_outcome_unknown`) means the answer was lost and the
+transfer may have happened.** Do not run it again. Check the transfer history on the Billing page,
+and if it is not there, contact support with the idempotency key the command printed.
+
+## lium mcp
+
+Serve Lium as a local MCP server over stdio, with the tools `list_gpus`, `rent_pod`, `list_pods`,
+`run_command`, `remove_pod` and `get_balance`. It uses the API key `lium init` saved, or
+`LIUM_API_KEY`.
+
+```json
+{"mcpServers": {"lium": {"command": "lium", "args": ["mcp"]}}}
+```
+
 ## lium completion
 
 Print the shell line that enables tab completion, or install it.
