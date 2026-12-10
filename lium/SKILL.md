@@ -13,7 +13,7 @@ Lium — agent-first compute: a GPU rental platform. Pods are Docker containers 
 - **Docs**: https://docs.lium.io
 - **Dashboard**: https://lium.io
 
-> **Covers lium CLI and SDK 0.20.0** (released 2026-10-17) · **last updated 2026-10-18**. Older installs: `pip install -U lium.io`, and check yours with `lium --version`.
+> **Covers the latest released lium CLI and SDK.** Install or upgrade to it before you start: `pip install -U lium.io` (or `uv tool upgrade lium.io`). A mark such as *(0.16.1)* says the feature is in that release; an older CLI can lack it.
 
 ## Quick Install
 
@@ -833,7 +833,7 @@ bill grows.
 
 ### Only What the Released CLI Has
 
-This skill describes the released CLI, 0.0.37 as the baseline, with later releases marked where they differ (*(0.16.1)* = present in 0.16.1, the current release), and nothing that is not released;
+This skill describes the latest released CLI and nothing that is not released. A mark such as *(0.16.1)* says the feature is in that release, and an older CLI can lack it;
 probe with `lium <cmd> --help` before relying on a flag you do not see here.
 
 - GPU count: `lium up --verify-gpus --strict-gpus` is the built-in check; `nvidia-smi -L` inside the pod against `gpu_count` from `lium ps --format json` is the evidence you keep.
