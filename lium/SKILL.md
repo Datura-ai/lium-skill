@@ -757,6 +757,12 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
 - **Ports**: only the ports in `lium ps --format json | jq '.[0].ports'` are
   reachable from outside (internal → external map). Bind servers to `0.0.0.0`
   on an internal port from that map, or use `lium port-forward`.
+- **vLLM's key leaves paths open**: `--api-key` / `VLLM_API_KEY` guards only `/v1`,
+  `/v2`, `/inference` and `/cohere`. `POST /invocations` runs the model without a key
+  (https://docs.vllm.ai/en/latest/usage/security.html). Start vLLM with
+  `--host 127.0.0.1` and reach it with `lium port-forward <pod> 8000`. If it needs a
+  public address, put a check of the key on every path in front of it, and test that
+  `POST /invocations` without the key is refused.
 
 ### Moving Data
 
