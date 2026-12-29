@@ -765,19 +765,27 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
 - **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
   (https://docs.vllm.ai/en/latest/usage/security.html). Before you start vLLM, close
   **every** other SSH forward (`-L`, `-R`, `-D`) that reaches the pod or the local port you will use
-  for the tunnel. Pick a pod port that is free and **not** in the `ports` map. Name the pod by its full `id` in every
-  step, a row number or a name can be another pod's. Start vLLM on that port with
-  `--host 127.0.0.1`, over `env -u LIUM_SSH_INSECURE lium exec`, not over `lium ssh` (that variable
-  turns the host key check off). Then open the tunnel on the same computer (the pod's host key is
-  pinned there; a fresh one has nothing to compare). Use this command, not `lium port-forward`: `-F none`
-  keeps forwards from your SSH config out, and the target is `127.0.0.1`, not `localhost`:
+  for the tunnel. Look the pod up **once**, by its exact `id`, and use that one answer for the port
+  check, the start and the tunnel. Not `lium exec` or `lium ps <pod>` here: they also match row numbers
+  and names, and another pod can be named like yours. Not `lium port-forward` either: `-F none` keeps
+  forwards from your SSH config out, and the target is `127.0.0.1`, not `localhost`. The first connection
+  pins the pod's host key on this computer, so run all steps on the same one (`LIUM_SSH_INSECURE`
+  would turn that check off):
   ```bash
+  # start-vllm.sh, on your computer: export VLLM_API_KEY=...; exec vllm serve ... --host 127.0.0.1 --port 8000
   POD_ID='...'; KEY_FILE="$HOME/.ssh/id_ed25519"; PORT=8000; LOCAL_PORT=18000   # id from `lium ps --format json`
-  SSH_COMMAND=$(env -u LIUM_SSH_INSECURE lium ps --format json |
-    jq -er --arg id "$POD_ID" '.[] | select(.id == $id) | .ssh_command // empty') &&
-  eval "SSH_ARGS=(${SSH_COMMAND#ssh })" &&
+  unset SSH_ARGS
+  POD=$(env -u LIUM_SSH_INSECURE lium ps --format json | jq -e --arg id "$POD_ID" '.[] | select(.id == $id)') &&
+  SSH_COMMAND=$(jq -er '.ssh_command // empty' <<< "$POD") &&
+  eval "SSH_ARGS=(${SSH_COMMAND#ssh })" && jq .ports <<< "$POD"   # PORT: free in the pod and not in this map
+
+  # start vLLM; the key travels in the file, not in a command line
+  command ssh -F none -i "$KEY_FILE" "${SSH_ARGS[@]:?no pod}" 'umask 077; cat > /root/start-vllm.sh
+    nohup setsid bash /root/start-vllm.sh > /root/vllm.log 2>&1 < /dev/null &' < start-vllm.sh
+
+  # the tunnel, stays in the foreground
   command ssh -F none -i "$KEY_FILE" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
-    -L "127.0.0.1:$LOCAL_PORT:127.0.0.1:$PORT" "${SSH_ARGS[@]}"
+    -L "127.0.0.1:$LOCAL_PORT:127.0.0.1:$PORT" "${SSH_ARGS[@]:?no pod}"
   ```
   While the model runs, open no other SSH forward to the pod. Send the key to `127.0.0.1:<local port>`
   only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the `ssh` process **this**
