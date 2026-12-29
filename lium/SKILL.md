@@ -761,19 +761,19 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   reachable from outside (internal → external map). Bind servers to `0.0.0.0`
   on an internal port from that map, or use `lium port-forward`.
 - **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
-  (https://docs.vllm.ai/en/latest/usage/security.html). Start vLLM with `--host 127.0.0.1` on a
-  port **not** in the pod's `ports` map, over `env -u LIUM_SSH_INSECURE lium exec`, not over
-  `lium ssh`. Then disable any additional SSH forwards (`LocalForward` in your SSH config) that
-  expose the model beyond loopback. On the same computer (the pod's host key is pinned there;
-  a fresh one has nothing to compare), run
+  (https://docs.vllm.ai/en/latest/usage/security.html). Before you start vLLM, close any active SSH
+  forwards to the model port that listen beyond loopback, and disable any (`LocalForward` in your
+  SSH config) that would open one later. Then start vLLM with `--host 127.0.0.1` on a port **not**
+  in the pod's `ports` map, over `env -u LIUM_SSH_INSECURE lium exec`, not over `lium ssh`. On the
+  same computer (the pod's host key is pinned there; a fresh one has nothing to compare), run
   `env -u LIUM_SSH_INSECURE lium port-forward <pod> <port> -l <free local port>` (CLI 0.57.0 or
-  later and `ssh`; that variable turns the host key check off). Send the key to
-  `127.0.0.1:<local port>` only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the
-  `ssh` process **this** command started, not another job's. Configure the client to bypass HTTP
-  proxies for `localhost` and `127.0.0.1`. The base URL for an OpenAI client is
-  `http://127.0.0.1:<local port>/v1`; to check by hand, `GET /v1/models` with the key. Use the
-  tunnel only where you trust everyone on this computer and in the pod. Public address: an HTTPS
-  proxy in front that checks the key on every path and passes only the exact routes your clients need.
+  later and `ssh`; that variable turns the host key check off). Send the key to `127.0.0.1:<local port>`
+  only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the `ssh` process **this**
+  command started, not another job's. Configure the client to bypass HTTP proxies for `localhost`
+  and `127.0.0.1`. The base URL for an OpenAI client is `http://127.0.0.1:<local port>/v1`; to
+  check by hand, `GET /v1/models` with the key. Use the tunnel only where you trust everyone on
+  this computer and in the pod. Public address: an HTTPS proxy in front that checks the key on
+  every path and passes only the exact routes your clients need.
 
 ### Moving Data
 
