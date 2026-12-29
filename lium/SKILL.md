@@ -759,19 +759,23 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   on an internal port from that map, or use `lium port-forward`.
 - **vLLM's key leaves paths open**: `--api-key` / `VLLM_API_KEY` guards only `/v1`,
   `/v2`, `/inference` and `/cohere`. `POST /invocations` runs the model without a key
-  (https://docs.vllm.ai/en/latest/usage/security.html). Start vLLM with
-  `--host 127.0.0.1 --port <port>` on a port that is **not** in the pod's `ports` map
-  and reach it with `lium port-forward <pod> <port>` (CLI 0.57.0 or later): only such
-  a port goes through SSH, a port in the map is reached over plain TCP and gets no
-  answer from 127.0.0.1. Do not switch to `0.0.0.0` to repair that, take another port.
-  If it needs a public address, leave vLLM on 127.0.0.1 and publish an **HTTPS** proxy
-  that checks the key and passes only the paths you serve (such as
-  `/v1/chat/completions` and `/v1/models`): a key check alone still opens vLLM's
-  control routes to everyone who has the key. A published port is raw TCP, Lium adds no
-  TLS: over `http://` the key and the prompts are readable on the way. Send the key only
-  to the `https://` address, and have the client verify the certificate; for a
-  self-signed one give it that certificate, never switch the check off (no `curl -k`).
-  Test that `POST /invocations` is refused, with and without the key.
+  (https://docs.vllm.ai/en/latest/usage/security.html). So always start vLLM with
+  `--host 127.0.0.1 --port <port>` on a port that is **not** in the pod's `ports` map,
+  then pick one of two ways in:
+  - **Only you (default)**: `lium port-forward <pod> <port>` (CLI 0.57.0 or later), then
+    call `http://127.0.0.1:<local port>/v1` with `Authorization: Bearer <key>`. Plain
+    `http://` is right here: SSH encrypts the way to the pod. `/invocations` answers
+    without a key on this address, which only your computer can reach. A port in the map
+    would be reached over plain TCP and get no answer from 127.0.0.1: take another
+    port, do not switch to `0.0.0.0`.
+  - **A public address**: publish an **HTTPS** proxy in front of vLLM that checks the key
+    and passes only the paths you serve (such as `/v1/chat/completions` and
+    `/v1/models`): a key check alone still opens vLLM's control routes to everyone who
+    has the key. A published port is raw TCP, Lium adds no TLS: over `http://` the key
+    and the prompts are readable on the way. Here send the key only to the `https://`
+    address, and have the client verify the certificate; for a self-signed one give it
+    that certificate, never switch the check off (no `curl -k`). Test on the public
+    address that `POST /invocations` is refused, with and without the key.
 
 ### Moving Data
 
