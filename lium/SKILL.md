@@ -723,10 +723,12 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   (`gocryptfs`): model loads from it are several times slower, it pegs a CPU core
   during heavy I/O, and multi-process caches (Triton, torch.compile) misbehave on
   it. Put venvs, `HF_HOME`, datasets, checkpoints and outputs under `/workspace`.
-  A reboot keeps all files and ends the processes. If the old container is gone,
-  only files on a surviving pod disk or an attached Volume mounted at `/mnt`
-  remain. Without that mount, a low-balance stop can erase a checkpoint in `/mnt`.
-  Keep irreplaceable files on an attached Volume or off the pod.
+  A reboot ends the processes and keeps the files, except Docker's data inside
+  the pod (`/var/lib/docker`: images, named volumes), which it can delete. If the
+  old container is gone (a low-balance stop removes it), only the pod disk (`/root`
+  on these templates, not `/workspace`) and an attached Volume mounted at `/mnt` can
+  remain; `/mnt` without a Volume does not. Keep irreplaceable files, checkpoints
+  too, on an attached Volume or off the pod.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download

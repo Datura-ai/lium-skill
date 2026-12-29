@@ -725,10 +725,12 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   (`gocryptfs`): model loads from it are several times slower, it pegs a CPU core
   during heavy I/O, and multi-process caches (Triton, torch.compile) misbehave on
   it. Put venvs, `HF_HOME`, datasets, checkpoints and outputs under `/workspace`.
-  A reboot keeps all files and ends the processes. If the old container is gone,
-  only files on a surviving pod disk or an attached Volume mounted at `/mnt`
-  remain. Without that mount, a low-balance stop can erase a checkpoint in `/mnt`.
-  Keep irreplaceable files on an attached Volume or off the pod.
+  A reboot ends the processes and keeps the files, except Docker's data inside
+  the pod (`/var/lib/docker`: images, named volumes), which it can delete. If the
+  old container is gone (a low-balance stop removes it), only the pod disk (`/root`
+  on these templates, not `/workspace`) and an attached Volume mounted at `/mnt` can
+  remain; `/mnt` without a Volume does not. Keep irreplaceable files, checkpoints
+  too, on an attached Volume or off the pod.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download
@@ -1655,7 +1657,7 @@ lium reboot [OPTIONS] [TARGETS]
   --volume-id TEXT  Volume ID to attach when rebooting
 ```
 
-A reboot re-creates the pod: everything outside an attached volume is lost.
+A reboot ends the processes and keeps the files, except Docker's data inside the pod (`/var/lib/docker`: images, named volumes), which it can delete. If the old container is gone, only the pod disk (`/root` unless the template mounts another folder) and an attached volume can remain.
 
 ## lium update
 
@@ -2251,7 +2253,7 @@ retrying yourself.
 | `pod_events(pod_id)` / `pod_failure_cause(pod_id)` | `list[dict]` / `str \| None` | The pod's event log (`GET /pods/{id}/events`) and the last failure reason in it — what `PodStartError.cause` is filled from. |
 | `poll_delay(elapsed, poll_interval=None)` | `float` | Class method: the sleep `wait_ready` uses (2 s under 90 s elapsed, 10 s after). |
 | `down(pod)` / `rm(pod)` | `dict` | `DELETE /pods/{id}`. Irreversible. |
-| `reboot(pod, volume_id=None)` | `dict` | Re-creates the container; only the volume (`/workspace` by default) survives. |
+| `reboot(pod, volume_id=None)` | `dict` | Re-creates the container: ends the processes and keeps the files, except Docker's data inside the pod (`/var/lib/docker`: images, named volumes), which it can delete. If the old container is gone, only the pod disk (`/root` unless the template mounts another folder) and an attached volume can remain. |
 | `logs(pod_id, *, tail=100, follow=False)` | `Generator[bytes]` | Container PID 1 output. Takes an **id string**. |
 | `schedule_termination(pod, *, termination_time)` | `dict` | `termination_time` is an ISO 8601 UTC string, e.g. `"2026-09-05T18:00:00Z"`. This is what `lium up --ttl` calls. |
 | `cancel_scheduled_termination(pod)` | `dict` | |

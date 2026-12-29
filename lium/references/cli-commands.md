@@ -614,7 +614,7 @@ lium reboot [OPTIONS] [TARGETS]
   --volume-id TEXT  Volume ID to attach when rebooting
 ```
 
-A reboot re-creates the pod: everything outside an attached volume is lost.
+A reboot ends the processes and keeps the files, except Docker's data inside the pod (`/var/lib/docker`: images, named volumes), which it can delete. If the old container is gone, only the pod disk (`/root` unless the template mounts another folder) and an attached volume can remain.
 
 ## lium update
 

@@ -105,7 +105,7 @@ retrying yourself.
 | `pod_events(pod_id)` / `pod_failure_cause(pod_id)` | `list[dict]` / `str \| None` | The pod's event log (`GET /pods/{id}/events`) and the last failure reason in it — what `PodStartError.cause` is filled from. |
 | `poll_delay(elapsed, poll_interval=None)` | `float` | Class method: the sleep `wait_ready` uses (2 s under 90 s elapsed, 10 s after). |
 | `down(pod)` / `rm(pod)` | `dict` | `DELETE /pods/{id}`. Irreversible. |
-| `reboot(pod, volume_id=None)` | `dict` | Re-creates the container; only the volume (`/workspace` by default) survives. |
+| `reboot(pod, volume_id=None)` | `dict` | Re-creates the container: ends the processes and keeps the files, except Docker's data inside the pod (`/var/lib/docker`: images, named volumes), which it can delete. If the old container is gone, only the pod disk (`/root` unless the template mounts another folder) and an attached volume can remain. |
 | `logs(pod_id, *, tail=100, follow=False)` | `Generator[bytes]` | Container PID 1 output. Takes an **id string**. |
 | `schedule_termination(pod, *, termination_time)` | `dict` | `termination_time` is an ISO 8601 UTC string, e.g. `"2026-09-05T18:00:00Z"`. This is what `lium up --ttl` calls. |
 | `cancel_scheduled_termination(pod)` | `dict` | |
