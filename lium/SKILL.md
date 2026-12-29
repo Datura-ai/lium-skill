@@ -727,7 +727,8 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   checks still see a balance of −$5 or below after at least 48 hours
   (https://docs.lium.io/pod-users/volumes#billing). A top-up does not bring a deleted
   Volume back: contact support with its ID immediately, because support must complete
-  the restore within seven days of the deletion. Keep a copy of what you can't lose,
+  the restore within seven days of the deletion, and do not delete its workspace before
+  that, or the restore is refused. Keep a copy of what you can't lose,
   checkpoints too, outside Lium.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
@@ -763,15 +764,17 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
 - **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
   (https://docs.vllm.ai/en/latest/usage/security.html). Before you start vLLM, close
   **every** other SSH forward (`-L`, `-R`, `-D`) that reaches the pod or the local port you will use
-  for the tunnel, and disable the ones in your SSH config. Go on only
-  if this succeeds and prints nothing (`-N` as the tunnel uses it; `Match` rules can depend on it):
-  `cfg=$(ssh -G -N -p <ssh port> root@<pod host>) && ! grep -E '^(local|remote|dynamic)forward' <<<"$cfg"`.
-  Pick a pod port that is **not** in the `ports` map and free on both `127.0.0.1` and `::1`
-  in the pod (the tunnel connects to `localhost` there). Start vLLM on it with `--host 127.0.0.1`,
-  over `env -u LIUM_SSH_INSECURE lium exec`, not over `lium ssh`. On the
-  same computer (the pod's host key is pinned there; a fresh one has nothing to compare), run
-  `env -u LIUM_SSH_INSECURE lium port-forward <pod> <port> -l <free local port>` (CLI 0.57.0 or
-  later and `ssh`; that variable turns the host key check off). Send the key to `127.0.0.1:<local port>`
+  for the tunnel. Pick a pod port that is free and **not** in the `ports` map. Start vLLM on it with
+  `--host 127.0.0.1`, over `env -u LIUM_SSH_INSECURE lium exec`, not over `lium ssh` (that variable
+  turns the host key check off). Then open the tunnel on the same computer (the pod's host key is
+  pinned there; a fresh one has nothing to compare). Use this command, not `lium port-forward`: `-F none`
+  keeps forwards from your SSH config out, and the target is `127.0.0.1`, not `localhost`:
+  ```bash
+  SSH_COMMAND=$(env -u LIUM_SSH_INSECURE lium ps <pod> --format json | jq -r '.[0].ssh_command')
+  eval "command ssh -F none -i <key file> -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
+    -L 127.0.0.1:<free local port>:127.0.0.1:<pod port> ${SSH_COMMAND#ssh }"
+  ```
+  While the model runs, open no other SSH forward to the pod. Send the key to `127.0.0.1:<local port>`
   only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the `ssh` process **this**
   command started, not another job's. Configure the client to bypass HTTP proxies for `localhost`
   and `127.0.0.1`. The base URL for an OpenAI client is `http://127.0.0.1:<local port>/v1`; to
