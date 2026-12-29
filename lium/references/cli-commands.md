@@ -614,7 +614,7 @@ lium reboot [OPTIONS] [TARGETS]
   --volume-id TEXT  Volume ID to attach when rebooting
 ```
 
-A reboot ends the processes and keeps the files, except Docker's data inside the pod (`/var/lib/docker`: images, named volumes), which it can delete. If the old container is gone, only the pod disk (`/root` unless the template mounts another folder) and an attached volume can remain.
+A reboot ends the processes and can start the container again from its image, for example after a failed template switch: files anywhere except in the local volume (`/root` unless the template mounts another folder) or an attached volume can be lost, and Docker's data inside the pod with any reboot. Copy what you can't lose to an attached volume or off the pod first.
 
 ## lium update
 
