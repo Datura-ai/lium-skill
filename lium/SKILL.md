@@ -763,37 +763,35 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   reachable from outside (internal → external map). Bind servers to `0.0.0.0`
   on an internal port from that map, or use `lium port-forward`.
 - **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
-  (https://docs.vllm.ai/en/latest/usage/security.html). Before you start vLLM, close
-  **every** other SSH forward (`-L`, `-R`, `-D`) that reaches the pod or the local port you will use
-  for the tunnel. Look the pod up **once**, by its exact `id`, and use that one answer for the port
-  check, the start and the tunnel. Not `lium exec` or `lium ps <pod>` here: they also match row numbers
-  and names, and another pod can be named like yours. Not `lium port-forward` either: `-F none` keeps
-  forwards from your SSH config out, and the target is `127.0.0.1`, not `localhost`. The first connection
-  pins the pod's host key on this computer, so run all steps on the same one (`LIUM_SSH_INSECURE`
-  would turn that check off):
+  (https://docs.vllm.ai/en/latest/usage/security.html). So give vLLM no port at all: let it listen on
+  a Unix socket (`--uds`) and reach that over an SSH tunnel. Look the pod up by its exact `id`; `lium exec`,
+  `lium ps <pod>` and `lium port-forward` also match row numbers and names, and another pod can be
+  named like yours. Run both steps on the same computer, the first connection pins the pod's host key there:
   ```bash
-  # start-vllm.sh, on your computer: export VLLM_API_KEY=...; exec vllm serve ... --host 127.0.0.1 --port 8000
-  POD_ID='...'; KEY_FILE="$HOME/.ssh/id_ed25519"; PORT=8000; LOCAL_PORT=18000   # id from `lium ps --format json`
+  # VLLM_API_KEY is set in your environment. It goes over SSH's input: in no file and no command line
+  POD_ID='...'; KEY_FILE="$HOME/.ssh/id_ed25519"; LOCAL_PORT=18000   # id from `lium ps --format json`
   unset SSH_ARGS
-  POD=$(env -u LIUM_SSH_INSECURE lium ps --format json | jq -e --arg id "$POD_ID" '.[] | select(.id == $id)') &&
-  SSH_COMMAND=$(jq -er '.ssh_command // empty' <<< "$POD") &&
-  eval "SSH_ARGS=(${SSH_COMMAND#ssh })" && jq .ports <<< "$POD"   # PORT: free in the pod and not in this map
+  SSH_COMMAND=$(env -u LIUM_SSH_INSECURE lium ps --format json |
+    jq -er --arg id "$POD_ID" '.[] | select(.id == $id) | .ssh_command // empty') &&
+  eval "SSH_ARGS=(${SSH_COMMAND#ssh })"
 
-  # start vLLM; the key travels in the file, not in a command line
-  command ssh -F none -i "$KEY_FILE" "${SSH_ARGS[@]:?no pod}" 'umask 077; cat > /root/start-vllm.sh
-    nohup setsid bash /root/start-vllm.sh > /root/vllm.log 2>&1 < /dev/null &' < start-vllm.sh
+  # start vLLM (put your model and flags in; no --host, no --port), log in /root/vllm.log
+  command ssh -F none -i "$KEY_FILE" "${SSH_ARGS[@]:?no pod}" 'umask 077
+    IFS= read -r VLLM_API_KEY && [ -n "$VLLM_API_KEY" ] || exit 1
+    export VLLM_API_KEY; rm -f /root/vllm.sock
+    nohup setsid vllm serve Qwen/Qwen3-8B --uds /root/vllm.sock > /root/vllm.log 2>&1 < /dev/null &' \
+    <<< "${VLLM_API_KEY:?}"
 
-  # the tunnel, stays in the foreground
+  # the tunnel, stays in the foreground; it ends at once when the local port is taken
   command ssh -F none -i "$KEY_FILE" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
-    -L "127.0.0.1:$LOCAL_PORT:127.0.0.1:$PORT" "${SSH_ARGS[@]:?no pod}"
+    -L "127.0.0.1:$LOCAL_PORT:/root/vllm.sock" "${SSH_ARGS[@]:?no pod}"
   ```
-  While the model runs, open no other SSH forward to the pod. Send the key to `127.0.0.1:<local port>`
-  only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the `ssh` process **this**
-  command started, not another job's. Configure the client to bypass HTTP proxies for `localhost`
-  and `127.0.0.1`. The base URL for an OpenAI client is `http://127.0.0.1:<local port>/v1`; to
-  check by hand, `GET /v1/models` with the key. Use the tunnel only where you trust everyone on
-  this computer and in the pod. Public address: an HTTPS proxy in front that checks the key on
-  every path and passes only the exact routes your clients need.
+  Send the key to `127.0.0.1:<local port>` only while `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN`
+  shows the `ssh` process **this** command started. Configure the client to bypass HTTP proxies for
+  `localhost` and `127.0.0.1`. The base URL for an OpenAI client is `http://127.0.0.1:<local port>/v1`;
+  to check by hand, `GET /v1/models` with the key, it answers once the model is loaded. Use the tunnel
+  only where you trust everyone on this computer and in the pod. Public address: an HTTPS proxy in front
+  that checks the key on every path and passes only the exact routes your clients need.
 
 ### Moving Data
 
