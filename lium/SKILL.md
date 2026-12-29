@@ -759,12 +759,14 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   on an internal port from that map, or use `lium port-forward`.
 - **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
   (https://docs.vllm.ai/en/latest/usage/security.html). Start vLLM with `--host 127.0.0.1` on a
-  port **not** in the pod's `ports` map, run `lium port-forward <pod> <port> -l <free local port>`
-  (CLI 0.57.0 or later and `ssh`). Send the key to `127.0.0.1:<local port>` only once
-  `lsof -iTCP:<local port> -sTCP:LISTEN` shows the `ssh` process **this** command started, not
-  another job's. The client bypasses HTTP proxies for `localhost` and `127.0.0.1`. Use the tunnel
-  only where you trust everyone on this computer and in the pod. Public address: an HTTPS proxy in
-  front that checks the key on every path and passes only the exact routes your clients need.
+  port **not** in the pod's `ports` map, run
+  `env -u LIUM_SSH_INSECURE lium port-forward <pod> <port> -l <free local port>` (CLI 0.57.0 or
+  later and `ssh`; that variable turns the host key check off). Send the key to
+  `127.0.0.1:<local port>` only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the
+  `ssh` process **this** command started, not another job's. Make the client bypass HTTP proxies
+  (`NO_PROXY=localhost,127.0.0.1`). Use the tunnel only where you trust everyone on this computer
+  and in the pod. Public address: an HTTPS proxy in front that checks the key on every path and
+  passes only the exact routes your clients need.
 
 ### Moving Data
 
