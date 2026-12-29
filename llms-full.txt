@@ -766,10 +766,14 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   and reach it with `lium port-forward <pod> <port>` (CLI 0.57.0 or later): only such
   a port goes through SSH, a port in the map is reached over plain TCP and gets no
   answer from 127.0.0.1. Do not switch to `0.0.0.0` to repair that, take another port.
-  If it needs a public address, leave vLLM on 127.0.0.1 and publish a proxy that checks
-  the key and passes only the paths you serve (such as `/v1/chat/completions` and
-  `/v1/models`): a key check alone still opens vLLM's control routes to everyone who
-  has the key. Test that `POST /invocations` is refused, with and without the key.
+  If it needs a public address, leave vLLM on 127.0.0.1 and publish an **HTTPS** proxy
+  that checks the key and passes only the paths you serve (such as
+  `/v1/chat/completions` and `/v1/models`): a key check alone still opens vLLM's
+  control routes to everyone who has the key. A published port is raw TCP, Lium adds no
+  TLS: over `http://` the key and the prompts are readable on the way. Send the key only
+  to the `https://` address, and have the client verify the certificate; for a
+  self-signed one give it that certificate, never switch the check off (no `curl -k`).
+  Test that `POST /invocations` is refused, with and without the key.
 
 ### Moving Data
 
