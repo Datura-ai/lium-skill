@@ -728,7 +728,8 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   stop. Top up before they are deleted: Lium can delete attached Volumes if cleanup
   checks still see a balance of −$5 or below after at least 48 hours
   (https://docs.lium.io/pod-users/volumes#billing). A top-up does not bring a deleted
-  Volume back: contact support with its ID immediately, because support must complete
+  Volume back: bring the balance above 0, or the next cleanup can delete it again, and
+  contact support with its ID immediately, because support must complete
   the restore within seven days of the deletion, and do not delete its workspace before
   that, or the restore is refused. Keep a copy of what you can't lose,
   checkpoints too, outside Lium.
@@ -766,15 +767,19 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
 - **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
   (https://docs.vllm.ai/en/latest/usage/security.html). Before you start vLLM, close
   **every** other SSH forward (`-L`, `-R`, `-D`) that reaches the pod or the local port you will use
-  for the tunnel. Pick a pod port that is free and **not** in the `ports` map. Start vLLM on it with
+  for the tunnel. Pick a pod port that is free and **not** in the `ports` map. Name the pod by its full `id` in every
+  step, a row number or a name can be another pod's. Start vLLM on that port with
   `--host 127.0.0.1`, over `env -u LIUM_SSH_INSECURE lium exec`, not over `lium ssh` (that variable
   turns the host key check off). Then open the tunnel on the same computer (the pod's host key is
   pinned there; a fresh one has nothing to compare). Use this command, not `lium port-forward`: `-F none`
   keeps forwards from your SSH config out, and the target is `127.0.0.1`, not `localhost`:
   ```bash
-  SSH_COMMAND=$(env -u LIUM_SSH_INSECURE lium ps <pod> --format json | jq -r '.[0].ssh_command')
-  eval "command ssh -F none -i <key file> -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
-    -L 127.0.0.1:<free local port>:127.0.0.1:<pod port> ${SSH_COMMAND#ssh }"
+  POD_ID='...'; KEY_FILE="$HOME/.ssh/id_ed25519"; PORT=8000; LOCAL_PORT=18000   # id from `lium ps --format json`
+  SSH_COMMAND=$(env -u LIUM_SSH_INSECURE lium ps --format json |
+    jq -er --arg id "$POD_ID" '.[] | select(.id == $id) | .ssh_command // empty') &&
+  eval "SSH_ARGS=(${SSH_COMMAND#ssh })" &&
+  command ssh -F none -i "$KEY_FILE" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
+    -L "127.0.0.1:$LOCAL_PORT:127.0.0.1:$PORT" "${SSH_ARGS[@]}"
   ```
   While the model runs, open no other SSH forward to the pod. Send the key to `127.0.0.1:<local port>`
   only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the `ssh` process **this**
