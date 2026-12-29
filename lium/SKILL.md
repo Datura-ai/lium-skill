@@ -762,12 +762,16 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   (https://docs.vllm.ai/en/latest/usage/security.html). So always start vLLM with
   `--host 127.0.0.1 --port <port>` on a port that is **not** in the pod's `ports` map,
   then pick one of two ways in:
-  - **Only you (default)**: `lium port-forward <pod> <port>` (CLI 0.57.0 or later), then
-    call `http://127.0.0.1:<local port>/v1` with `Authorization: Bearer <key>`. Plain
-    `http://` is right here: SSH encrypts the way to the pod. `/invocations` answers
-    without a key on this address, which only your computer can reach. A port in the map
-    would be reached over plain TCP and get no answer from 127.0.0.1: take another
-    port, do not switch to `0.0.0.0`.
+  - **A tunnel (default)**: before you rent, check `lium --version` (0.57.0 or later) and
+    `ssh -V`: a port outside the map is reached over SSH and needs both. Then
+    `lium port-forward <pod> <port>`, and `http://127.0.0.1:<local port>/v1` is the
+    **base URL** for an OpenAI client, with the key. Check it past any proxy setting, which
+    would get the key in plain text:
+    `curl --noproxy 127.0.0.1 -H "Authorization: Bearer $KEY" http://127.0.0.1:<local port>/v1/models`
+    (other clients: `NO_PROXY=127.0.0.1`). Plain `http://` is right here, SSH encrypts the
+    way to the pod. Every user and process on this computer and in the pod can call
+    `/invocations` without the key, so use it only where you trust them all. No answer?
+    Take another port outside the map, do not switch to `0.0.0.0`.
   - **A public address**: publish an **HTTPS** proxy in front of vLLM that checks the key
     and passes only the paths you serve (such as `/v1/chat/completions` and
     `/v1/models`): a key check alone still opens vLLM's control routes to everyone who
