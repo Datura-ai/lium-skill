@@ -725,8 +725,8 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   it. Put venvs, `HF_HOME`, datasets, checkpoints and outputs under `/workspace`.
   **Nothing on a pod is a safe only copy.** A reboot, a template switch or the stop
   at an empty balance can delete files on the pod. Attached Volumes survive that
-  stop, so top up to get back to them: if the balance stays at −$5 or below, they
-  are deleted too, no sooner than 48 hours after it got there
+  stop, so top up to get back to them: Lium can delete attached Volumes if cleanup
+  checks still see a balance of −$5 or below after at least 48 hours
   (https://docs.lium.io/pod-users/volumes#billing). Keep a copy of what you can't
   lose, checkpoints too, outside Lium.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
