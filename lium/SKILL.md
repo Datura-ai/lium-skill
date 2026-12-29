@@ -760,9 +760,14 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
 - **vLLM's key leaves paths open**: `--api-key` / `VLLM_API_KEY` guards only `/v1`,
   `/v2`, `/inference` and `/cohere`. `POST /invocations` runs the model without a key
   (https://docs.vllm.ai/en/latest/usage/security.html). Start vLLM with
-  `--host 127.0.0.1` and reach it with `lium port-forward <pod> 8000`. If it needs a
-  public address, put a check of the key on every path in front of it, and test that
-  `POST /invocations` without the key is refused.
+  `--host 127.0.0.1 --port <port>` on a port that is **not** in the pod's `ports` map
+  and reach it with `lium port-forward <pod> <port>` (CLI 0.57.0 or later): only such
+  a port goes through SSH, a port in the map is reached over plain TCP and gets no
+  answer from 127.0.0.1. Do not switch to `0.0.0.0` to repair that, take another port.
+  If it needs a public address, leave vLLM on 127.0.0.1 and publish a proxy that checks
+  the key and passes only the paths you serve (such as `/v1/chat/completions` and
+  `/v1/models`): a key check alone still opens vLLM's control routes to everyone who
+  has the key. Test that `POST /invocations` is refused, with and without the key.
 
 ### Moving Data
 
