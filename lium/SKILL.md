@@ -766,25 +766,31 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   (https://docs.vllm.ai/en/latest/usage/security.html). So give vLLM no port at all: let it listen on
   a Unix socket (`--uds`) and reach that over an SSH tunnel. Look the pod up by its exact `id`; `lium exec`,
   `lium ps <pod>` and `lium port-forward` also match row numbers and names, and another pod can be
-  named like yours. Run both steps on the same computer, the first connection pins the pod's host key there:
+  named like yours. First close everything on your computer that passes `LOCAL_PORT` on to others (SSH
+  forwards `-R`, `-L` and `-D`, tunnel services, proxies) and keep it closed while the tunnel runs: through
+  it strangers would reach the paths that need no key. Run both steps on the same computer, the first
+  connection pins the pod's host key there:
   ```bash
   # VLLM_API_KEY is set in your environment. It goes over SSH's input: in no file and no command line
   POD_ID='...'; KEY_FILE="$HOME/.ssh/id_ed25519"; LOCAL_PORT=18000   # id from `lium ps --format json`
+  # a new socket for every start, so a second model leaves the first one's alone
+  SOCKET="/root/vllm-$(date +%s)-$RANDOM.sock"; echo "$SOCKET"
   unset SSH_ARGS
   SSH_COMMAND=$(env -u LIUM_SSH_INSECURE lium ps --format json |
     jq -er --arg id "$POD_ID" '.[] | select(.id == $id) | .ssh_command // empty') &&
   eval "SSH_ARGS=(${SSH_COMMAND#ssh })"
 
-  # start vLLM (put your model and flags in; no --host, no --port), log in /root/vllm.log
-  command ssh -F none -i "$KEY_FILE" "${SSH_ARGS[@]:?no pod}" 'umask 077
+  # start vLLM (put your model and flags in; no --host, no --port), its log is $SOCKET.log
+  command ssh -F none -i "$KEY_FILE" "${SSH_ARGS[@]:?no pod}" "SOCKET=$SOCKET"'; umask 077
     IFS= read -r VLLM_API_KEY && [ -n "$VLLM_API_KEY" ] || exit 1
-    export VLLM_API_KEY; rm -f /root/vllm.sock
-    nohup setsid vllm serve Qwen/Qwen3-8B --uds /root/vllm.sock > /root/vllm.log 2>&1 < /dev/null &' \
+    export VLLM_API_KEY
+    nohup setsid vllm serve Qwen/Qwen3-8B --uds "$SOCKET" > "$SOCKET.log" 2>&1 < /dev/null &' \
     <<< "${VLLM_API_KEY:?}"
 
-  # the tunnel, stays in the foreground; it ends at once when the local port is taken
+  # the tunnel, stays in the foreground; it ends at once when the local port is taken.
+  # To reconnect, run only this step again with the same SOCKET
   command ssh -F none -i "$KEY_FILE" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
-    -L "127.0.0.1:$LOCAL_PORT:/root/vllm.sock" "${SSH_ARGS[@]:?no pod}"
+    -L "127.0.0.1:$LOCAL_PORT:$SOCKET" "${SSH_ARGS[@]:?no pod}"
   ```
   Send the key to `127.0.0.1:<local port>` only while `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN`
   shows the `ssh` process **this** command started. Configure the client to bypass HTTP proxies for
