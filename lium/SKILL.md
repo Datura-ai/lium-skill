@@ -760,10 +760,11 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
 - **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
   (https://docs.vllm.ai/en/latest/usage/security.html). Start vLLM with `--host 127.0.0.1` on a
   port **not** in the pod's `ports` map, run `lium port-forward <pod> <port> -l <free local port>`
-  (CLI 0.57.0 or later and `ssh`) and send the key only once `lsof -i :<local port>` shows `ssh`.
-  The client bypasses HTTP proxies for `localhost` and `127.0.0.1`. Use the tunnel only where you
-  trust everyone on this computer and in the pod. Public address: an HTTPS proxy in front that
-  checks the key on every path and passes only the exact routes your clients need.
+  (CLI 0.57.0 or later and `ssh`). Send the key to `127.0.0.1:<local port>` only once
+  `lsof -i :<local port>` shows the `ssh` process **this** command started, not another job's. The client
+  bypasses HTTP proxies for `localhost` and `127.0.0.1`. Use the tunnel only where you trust
+  everyone on this computer and in the pod. Public address: an HTTPS proxy in front that checks
+  the key on every path and passes only the exact routes your clients need.
 
 ### Moving Data
 
