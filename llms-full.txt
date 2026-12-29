@@ -728,8 +728,9 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   stop. Top up before they are deleted: Lium can delete attached Volumes if cleanup
   checks still see a balance of −$5 or below after at least 48 hours
   (https://docs.lium.io/pod-users/volumes#billing). A top-up does not bring a deleted
-  Volume back: contact support with its ID within seven days of the deletion. Keep a
-  copy of what you can't lose, checkpoints too, outside Lium.
+  Volume back: contact support with its ID immediately, because support must complete
+  the restore within seven days of the deletion. Keep a copy of what you can't lose,
+  checkpoints too, outside Lium.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download
@@ -763,8 +764,9 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   on an internal port from that map, or use `lium port-forward`.
 - **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
   (https://docs.vllm.ai/en/latest/usage/security.html). Start vLLM with `--host 127.0.0.1` on a
-  port **not** in the pod's `ports` map. On the computer you started it from over `lium ssh` or
-  `lium exec` (the pod's host key is pinned there; a fresh one has nothing to compare), run
+  port **not** in the pod's `ports` map, over `env -u LIUM_SSH_INSECURE lium ssh` or
+  `env -u LIUM_SSH_INSECURE lium exec`. On the same computer (the pod's host key is pinned there;
+  a fresh one has nothing to compare), run
   `env -u LIUM_SSH_INSECURE lium port-forward <pod> <port> -l <free local port>` (CLI 0.57.0 or
   later and `ssh`; that variable turns the host key check off). Send the key to
   `127.0.0.1:<local port>` only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the
