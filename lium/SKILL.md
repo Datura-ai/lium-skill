@@ -721,9 +721,12 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   (`gocryptfs`): model loads from it are several times slower, it pegs a CPU core
   during heavy I/O, and multi-process caches (Triton, torch.compile) misbehave on
   it. Put venvs, `HF_HOME`, datasets, checkpoints and outputs under `/workspace`.
-  **Nothing on a pod is a safe only copy.** A reboot, a template switch or an empty
-  balance can delete files, and an unpaid balance deletes attached Volumes too. Keep
-  a copy of what you can't lose, checkpoints too, outside Lium.
+  **Nothing on a pod is a safe only copy.** A reboot, a template switch or the stop
+  at an empty balance can delete files on the pod. Attached Volumes survive that
+  stop, so top up to get back to them: if the balance stays at −$5 or below, they
+  are deleted too, no sooner than 48 hours after it got there
+  (https://docs.lium.io/pod-users/volumes#billing). Keep a copy of what you can't
+  lose, checkpoints too, outside Lium.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download
