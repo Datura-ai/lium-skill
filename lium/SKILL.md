@@ -723,10 +723,11 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   it. Put venvs, `HF_HOME`, datasets, checkpoints and outputs under `/workspace`.
   **Nothing on a pod is a safe only copy.** A reboot, a template switch or the stop
   at an empty balance can delete files on the pod. Attached Volumes survive that
-  stop, so top up to get back to them: Lium can delete attached Volumes if cleanup
+  stop. Top up before they are deleted: Lium can delete attached Volumes if cleanup
   checks still see a balance of −$5 or below after at least 48 hours
-  (https://docs.lium.io/pod-users/volumes#billing). Keep a copy of what you can't
-  lose, checkpoints too, outside Lium.
+  (https://docs.lium.io/pod-users/volumes#billing). A top-up does not bring a deleted
+  Volume back: contact support with its ID within seven days of the deletion. Keep a
+  copy of what you can't lose, checkpoints too, outside Lium.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download
@@ -766,7 +767,8 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   later and `ssh`; that variable turns the host key check off). Send the key to
   `127.0.0.1:<local port>` only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the
   `ssh` process **this** command started, not another job's. Configure the client to bypass HTTP
-  proxies for `localhost` and `127.0.0.1`. Use the tunnel only where you trust everyone on this
+  proxies for `localhost` and `127.0.0.1`. The base URL for an OpenAI client is
+  `http://127.0.0.1:<local port>/v1`; to check by hand, `GET /v1/models` with the key. Use the tunnel only where you trust everyone on this
   computer and in the pod. Public address: an HTTPS proxy in front that checks the key on every path
   and passes only the exact routes your clients need.
 
