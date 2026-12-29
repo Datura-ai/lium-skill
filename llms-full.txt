@@ -698,13 +698,11 @@ Four habits that keep an unattended agent from overspending or stalling:
 
 ### Verify What You Paid For
 
-Two failure modes were seen repeatedly on 4- and 8-GPU rentals: the platform
-provisions a **1-GPU pod** when the requested count is unavailable (silent
-downgrade), and a pod is **billed for N GPUs but the container exposes fewer**
-(phantom GPUs). Neither shows up as an error. `lium up --verify-gpus` counts the
+A rent that asks for more GPUs than the node has free is refused, not reduced,
+and a pod is not billed while a GPU is off its node
+(https://docs.lium.io/pod-users/billing). `lium up --verify-gpus` counts the
 GPUs over SSH after the pod is ready and exits 1 on a mismatch; with
-`--strict-gpus` it also removes the pod. Keep the evidence yourself, every time,
-right after `up`:
+`--strict-gpus` it also removes the pod. To check by hand, right after `up`:
 
 ```bash
 lium ps "$NAME" --format json | jq '.[0] | {gpu_count, price_per_hour, config}'   # the node's GPUs and the pod's $/h — what a whole-node rent is billed for
@@ -727,8 +725,9 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   (`gocryptfs`): model loads from it are several times slower, it pegs a CPU core
   during heavy I/O, and multi-process caches (Triton, torch.compile) misbehave on
   it. Put venvs, `HF_HOME`, datasets, checkpoints and outputs under `/workspace`.
-  In the container restarts we saw, `/workspace` survived and everything else
-  (running processes, `/root`, `/tmp`) did not — treat the rest as disposable.
+  A reboot keeps all files and ends the processes. If the old container is gone
+  from the node, only the pod's volume (usually `/root`) and `/mnt` are left:
+  copy what you must not lose there or off the pod.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download
@@ -761,7 +760,8 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   on an internal port from that map, or use `lium port-forward`.
 - **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
   (https://docs.vllm.ai/en/latest/usage/security.html). Start vLLM with `--host 127.0.0.1` on a
-  port **not** in the pod's `ports` map, run
+  port **not** in the pod's `ports` map. On the computer you started it from over `lium ssh` or
+  `lium exec` (the pod's host key is pinned there; a fresh one has nothing to compare), run
   `env -u LIUM_SSH_INSECURE lium port-forward <pod> <port> -l <free local port>` (CLI 0.57.0 or
   later and `ssh`; that variable turns the host key check off). Send the key to
   `127.0.0.1:<local port>` only once `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN` shows the
