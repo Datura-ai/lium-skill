@@ -762,8 +762,8 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
 - **vLLM's key leaves paths open**: `POST /invocations` runs the model without the
   `--api-key` (https://docs.vllm.ai/en/latest/usage/security.html). Start vLLM with
   `--host 127.0.0.1` on a port that is **not** in the pod's `ports` map and reach it with
-  `lium port-forward <pod> <port>` (CLI 0.57.0 or later). For a public address, put an
-  HTTPS proxy in front that passes only the paths you serve.
+  `lium port-forward <pod> <port>` (CLI 0.57.0 or later and `ssh`). For a public address, put
+  an HTTPS proxy in front that checks the key on every path and passes only those you serve.
 
 ### Moving Data
 
