@@ -696,11 +696,9 @@ Four habits that keep an unattended agent from overspending or stalling:
 
 ### Verify What You Paid For
 
-A rent that asks for more GPUs than the node has free is refused, not reduced.
-What is billed when a GPU drops off later depends on the rental:
-https://docs.lium.io/pod-users/billing. `lium up --verify-gpus` counts
-the GPUs over SSH after the pod is ready and exits 1 on a mismatch; with
-`--strict-gpus` it also removes the pod. To check by hand, right after `up`:
+`lium up --verify-gpus` counts the GPUs over SSH after the pod is ready and exits 1
+on a mismatch; with `--strict-gpus` it also removes the pod. To check by hand,
+right after `up`:
 
 ```bash
 lium ps "$NAME" --format json | jq '.[0] | {gpu_count, price_per_hour, config}'   # the node's GPUs and the pod's $/h — what a whole-node rent is billed for
@@ -723,12 +721,9 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   (`gocryptfs`): model loads from it are several times slower, it pegs a CPU core
   during heavy I/O, and multi-process caches (Triton, torch.compile) misbehave on
   it. Put venvs, `HF_HOME`, datasets, checkpoints and outputs under `/workspace`.
-  **`/workspace` is not a safe place for the only copy.** A reboot ends the
-  processes and can start the container again from its image, for example after a
-  failed template switch; a low-balance stop removes the container. Then `/workspace`
-  is gone. Docker's data inside the pod (`/var/lib/docker`) can go with any reboot. Before a reboot or a template switch,
-  and for checkpoints as you go, copy what you can't lose to an attached Volume
-  (`/mnt`; without a Volume it is not kept either) or off the pod.
+  **Nothing on a pod is a safe only copy.** A reboot, a template switch or an empty
+  balance can delete files, and an unpaid balance deletes attached Volumes too. Keep
+  a copy of what you can't lose, checkpoints too, outside Lium.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download
@@ -754,9 +749,9 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
 - **`exec` blocks on background children**: start long jobs with
   `nohup setsid ... > log 2>&1 < /dev/null &` (pitfall above) and poll the log.
 - **Container restarts happen.** A pod can restart without any action from you;
-  GPU jobs die, and `/workspace` can be lost (see above). Write checkpoints to
-  `/workspace`, copy them to a Volume or off the pod, make jobs resumable,
-  and note `uptime` / `ps -p 1 -o etimes=` when a job vanished.
+  GPU jobs die and files can be lost (see above). Write checkpoints to `/workspace`,
+  copy them off the pod, make jobs resumable, and note `uptime` /
+  `ps -p 1 -o etimes=` when a job vanished.
 - **Ports**: only the ports in `lium ps --format json | jq '.[0].ports'` are
   reachable from outside (internal → external map). Bind servers to `0.0.0.0`
   on an internal port from that map, or use `lium port-forward`.
