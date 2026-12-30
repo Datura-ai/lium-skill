@@ -614,7 +614,7 @@ lium reboot [OPTIONS] [TARGETS]
   --volume-id TEXT  Volume ID to attach when rebooting
 ```
 
-A reboot re-creates the pod: everything outside an attached volume is lost.
+A reboot ends the processes and can delete files on the pod. Keep a copy of what you can't lose outside Lium.
 
 ## lium update
 

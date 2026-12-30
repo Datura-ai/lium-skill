@@ -696,12 +696,8 @@ Four habits that keep an unattended agent from overspending or stalling:
 
 ### Verify What You Paid For
 
-Two failure modes were seen repeatedly on 4- and 8-GPU rentals: the platform
-provisions a **1-GPU pod** when the requested count is unavailable (silent
-downgrade), and a pod is **billed for N GPUs but the container exposes fewer**
-(phantom GPUs). Neither shows up as an error. `lium up --verify-gpus` counts the
-GPUs over SSH after the pod is ready and exits 1 on a mismatch; with
-`--strict-gpus` it also removes the pod. Keep the evidence yourself, every time,
+`lium up --verify-gpus` counts the GPUs over SSH after the pod is ready and exits 1
+on a mismatch; with `--strict-gpus` it also removes the pod. To check by hand,
 right after `up`:
 
 ```bash
@@ -725,8 +721,16 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   (`gocryptfs`): model loads from it are several times slower, it pegs a CPU core
   during heavy I/O, and multi-process caches (Triton, torch.compile) misbehave on
   it. Put venvs, `HF_HOME`, datasets, checkpoints and outputs under `/workspace`.
-  In the container restarts we saw, `/workspace` survived and everything else
-  (running processes, `/root`, `/tmp`) did not — treat the rest as disposable.
+  **Nothing on a pod is a safe only copy.** A reboot, a template switch or the stop
+  at an empty balance can delete files on the pod. Attached Volumes survive that
+  stop. Top up before they are deleted: Lium can delete attached Volumes if cleanup
+  checks still see a balance of −$5 or below after at least 48 hours
+  (https://docs.lium.io/pod-users/volumes#billing). A top-up does not bring a deleted
+  Volume back: bring the balance above 0, or the next cleanup can delete it again, and
+  contact support with its ID immediately, because support must complete
+  the restore within seven days of the deletion, and do not delete its workspace before
+  that, or the restore is refused. Keep a copy of what you can't lose,
+  checkpoints too, outside Lium.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download
@@ -752,11 +756,48 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
 - **`exec` blocks on background children**: start long jobs with
   `nohup setsid ... > log 2>&1 < /dev/null &` (pitfall above) and poll the log.
 - **Container restarts happen.** A pod can restart without any action from you;
-  GPU jobs die, `/workspace` stays. Write checkpoints to `/workspace`, make jobs
-  resumable, and note `uptime` / `ps -p 1 -o etimes=` when a job vanished.
+  GPU jobs die and files can be lost (see above). Write checkpoints to `/workspace`,
+  copy them off the pod, make jobs resumable, and note `uptime` /
+  `ps -p 1 -o etimes=` when a job vanished.
 - **Ports**: only the ports in `lium ps --format json | jq '.[0].ports'` are
   reachable from outside (internal → external map). Bind servers to `0.0.0.0`
   on an internal port from that map, or use `lium port-forward`.
+- **vLLM's key leaves paths open**: `POST /invocations` needs no key even with `--api-key` set
+  (https://docs.vllm.ai/en/latest/usage/security.html). So give vLLM no port at all: let it listen on
+  a Unix socket (`--uds`) and reach that over an SSH tunnel. Look the pod up by its exact `id`; `lium exec`,
+  `lium ps <pod>` and `lium port-forward` also match row numbers and names, and another pod can be
+  named like yours. First close everything on your computer that passes `LOCAL_PORT` on to others (SSH
+  forwards `-R`, `-L` and `-D`, tunnel services, proxies) and keep it closed while the tunnel runs: through
+  it strangers would reach the paths that need no key. Run both steps on the same computer, the first
+  connection pins the pod's host key there:
+  ```bash
+  # VLLM_API_KEY is set in your environment. It goes over SSH's input: in no file and no command line
+  POD_ID='...'; KEY_FILE="$HOME/.ssh/id_ed25519"; LOCAL_PORT=18000   # id from `lium ps --format json`
+  # a new socket for every start, so a second model leaves the first one's alone
+  SOCKET="/root/vllm-$(date +%s)-$RANDOM.sock"; echo "$SOCKET"
+  unset SSH_ARGS
+  SSH_COMMAND=$(env -u LIUM_SSH_INSECURE lium ps --format json |
+    jq -er --arg id "$POD_ID" '.[] | select(.id == $id) | .ssh_command // empty') &&
+  eval "SSH_ARGS=(${SSH_COMMAND#ssh })"
+
+  # start vLLM (put your model and flags in; no --host, no --port), its log is $SOCKET.log
+  command ssh -F none -i "$KEY_FILE" "${SSH_ARGS[@]:?no pod}" "SOCKET=$SOCKET"'; umask 077
+    IFS= read -r VLLM_API_KEY && [ -n "$VLLM_API_KEY" ] || exit 1
+    export VLLM_API_KEY
+    nohup setsid vllm serve Qwen/Qwen3-8B --uds "$SOCKET" > "$SOCKET.log" 2>&1 < /dev/null &' \
+    <<< "${VLLM_API_KEY:?}"
+
+  # the tunnel, stays in the foreground; it ends at once when the local port is taken.
+  # To reconnect, run only this step again with the same SOCKET
+  command ssh -F none -i "$KEY_FILE" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
+    -L "127.0.0.1:$LOCAL_PORT:$SOCKET" "${SSH_ARGS[@]:?no pod}"
+  ```
+  Send the key to `127.0.0.1:<local port>` only while `lsof -iTCP@127.0.0.1:<local port> -sTCP:LISTEN`
+  shows the `ssh` process **this** command started. Configure the client to bypass HTTP proxies for
+  `localhost` and `127.0.0.1`. The base URL for an OpenAI client is `http://127.0.0.1:<local port>/v1`;
+  to check by hand, `GET /v1/models` with the key, it answers once the model is loaded. Use the tunnel
+  only where you trust everyone on this computer and in the pod. Public address: an HTTPS proxy in front
+  that checks the key on every path and passes only the exact routes your clients need.
 
 ### Moving Data
 
