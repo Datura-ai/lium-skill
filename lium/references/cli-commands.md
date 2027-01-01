@@ -638,12 +638,14 @@ Before `--yes`, tell the user all of this and ask, and always ask before `--empt
 - A Reserved pod's term ends with the move and its deposit may be lost.
 
 ```bash
-curl -fsS "https://lium.io/api/pods/$POD_ID/move-targets" -H "X-API-Key: $LIUM_API_KEY" \
+printf 'X-API-Key: %s' "$LIUM_API_KEY" \
+  | curl -fsS "https://lium.io/api/pods/$POD_ID/move-targets" -H @- \
   | jq '{backup_path, backup_completed_at}'
 ```
 
 `backup_completed_at` null: no backup. `backup_path` null, or the call fails: say that you don't know which folder comes back.
 Don't take it from `lium bk show`: that is the current schedule, which may have changed since the backup.
+The move restores the latest backup at that moment, which can be a newer one of another folder. So promise no file, and have the user accept that every file on the old pod may be lost.
 
 Pass the pod's full `id` from `lium ps --format json` as TARGET and write it down: a row number can point at another pod after the next `lium ps`, and the new pod takes the old one's name.
 
