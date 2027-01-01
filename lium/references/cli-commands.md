@@ -646,7 +646,7 @@ printf 'X-API-Key: %s' "$LIUM_API_KEY" \
 
 It needs `LIUM_API_KEY` exported: `curl` doesn't read the CLI's config file. The first target is the cheapest; with `--to`, take that node's price.
 
-`backup_completed_at` null: no backup. `backup_path` null, or the call fails: say that you don't know which folder was backed up.
+`backup_completed_at` null: no backup that this move can restore. Before `--empty`, look at `lium bk logs POD_ID`: a `COMPLETED` backup there, for example of a folder outside the volume, is not restored by the move. Tell the user about it and its ID, and go on only if they still want to. `backup_path` null, or the call fails: say that you don't know which folder was backed up.
 Don't take it from `lium bk show`: that is the current schedule, which may have changed since the backup.
 The move restores the latest backup at that moment, which can be a newer one of another folder. So promise no file, and have the user accept that every file on the old pod may be lost.
 
@@ -655,7 +655,9 @@ Stop if another pod in that list has this `id` as its `name`: the CLI could pick
 
 Report files as recovered only when `lium bk restore-logs NEW_POD_ID` shows the restore as `COMPLETED` with an empty Error column, and the files the user needs are in the `restored` folder (ask which ones, then look with `lium exec`). `COMPLETED` with an error means that files can be missing: tell the user the error.
 
-If `lium move` fails with anything but `Nothing was moved`, **remove neither pod and don't repeat the move**, even if the message or hint says to (for example `this pod's delete is still running. Press Move again…`): the old pod may hold the only copy of the files. This covers timeouts, `rent_outcome_unknown` and every `409` or `5xx`; without `--json` the CLI doesn't print the code. Show the user the message and what `lium ps` lists, and contact Lium support with the original pod ID.
+If `lium move` fails with anything but `Nothing was moved` or the three refusals below, **remove neither pod and don't repeat the move**, even if the message or hint says to (for example `this pod's delete is still running. Press Move again…`): the old pod may hold the only copy of the files. This covers timeouts, `rent_outcome_unknown` and every other `409` or `5xx`; without `--json` the CLI doesn't print the code. Show the user the message and what `lium ps` lists, and contact Lium support with the original pod ID.
+
+Three refusals also moved nothing, without saying so: `price_changed` and `backup_gone` (codes shown with `--json`), and `Insufficient balance`. Tell the user why, and move again only if they approve, with the new price or backup in front of them.
 
 Code `no_move_target`: nothing moved. Either no free machine has these GPUs, or the `--to` node isn't among the 10 cheapest free ones (leave `--to` out).
 
