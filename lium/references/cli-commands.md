@@ -630,7 +630,7 @@ lium move [OPTIONS] TARGET
   --json      Print the new pod as JSON
 ```
 
-Works while the machine or its container runtime is down, after a failed reboot, and for a pod stopped for low balance (top up first); otherwise it is refused.
+Works while the machine or its container runtime is down, after a failed reboot, and for a pod stopped for low balance (top up first); otherwise it is refused. A cluster pod can't be moved.
 It rents a machine with the same GPUs, **deletes the old pod** and only starts the restore of the latest backup, into the folder `restored` of the new pod's volume. The new pod or the restore can still fail after that.
 
 Before `--yes`, tell the user all of this and ask, and always ask before `--empty`:
@@ -651,12 +651,13 @@ Don't take it from `lium bk show`: that is the current schedule, which may have 
 The move restores the latest backup at that moment, which can be a newer one of another folder. So promise no file, and have the user accept that every file on the old pod may be lost.
 
 Pass the pod's full `id` from `lium ps --format json` as TARGET and write it down: a row number can point at another pod after the next `lium ps`, and the new pod takes the old one's name.
+Stop if another pod in that list has this `id` as its `name`: the CLI could pick that one. Create or rename no pod until the move is sent.
 
 Report files as recovered only when `lium bk restore-logs NEW_POD_ID` shows the restore as `COMPLETED`.
 
 If the move ends in a timeout or any server error (`api_timeout`, `rent_outcome_unknown`, `server_error` or `Server error: 5xx`), **remove no pod and don't repeat the move**, whatever the error's message or hint says: the old pod may hold the only copy of the files. Show the user what `lium ps` lists and contact Lium support with the original pod ID.
 
-Code `no_move_target`: nothing free with these GPUs, nothing moved.
+Code `no_move_target`: nothing moved. Either no free machine has these GPUs, or the `--to` node isn't among the 10 cheapest free ones (leave `--to` out).
 
 ## lium update
 
