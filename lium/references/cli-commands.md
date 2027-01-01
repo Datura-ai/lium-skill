@@ -639,6 +639,7 @@ Before `--yes`, tell the user all of this and ask, and always ask before `--empt
 - A Reserved pod's term ends with the move and its deposit may be lost.
 
 ```bash
+set -o pipefail
 printf 'X-API-Key: %s' "$LIUM_API_KEY" \
   | curl -fsS "https://lium.io/api/pods/$POD_ID/move-targets" -H @- \
   | jq '{backup_path, backup_completed_at, targets: [.targets[] | {executor_id, hourly_price}]}'
@@ -649,12 +650,13 @@ It needs `LIUM_API_KEY` exported: `curl` doesn't read the CLI's config file. The
 `backup_completed_at` null: no backup that this move can restore. Before `--empty`, list the pod's completed backups (`lium bk logs` shows only the newest 10 entries, failed ones too):
 
 ```bash
+set -o pipefail
 printf 'X-API-Key: %s' "$LIUM_API_KEY" \
   | curl -fsS "https://lium.io/api/backup-logs/pod/$POD_ID?limit=100&page=1" -H @- \
   | jq '{has_next, completed: [.items[] | select(.status == "COMPLETED" and .deletion_state == null) | {id, completed_at, expired_at}]}'
 ```
 
-While `has_next` is true, read the next `page`. A backup listed here, for example of a folder outside the volume, is not restored by the move. Tell the user about each one and its ID, and go on only if they still want to. If a call fails, say that you couldn't check, and don't use `--empty`.
+While `has_next` is true, read the next `page`. A backup listed here, for example of a folder outside the volume, is not restored by the move. Tell the user about each one and its ID, and go on only if they still want to. If the command for any page exits with an error or prints nothing, say that you couldn't check, and don't use `--empty`.
 
 `backup_path` null, or the call fails: say that you don't know which folder was backed up.
 Don't take it from `lium bk show`: that is the current schedule, which may have changed since the backup.
