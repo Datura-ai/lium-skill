@@ -653,7 +653,7 @@ The move restores the latest backup at that moment, which can be a newer one of 
 Pass the pod's full `id` from `lium ps --format json` as TARGET and write it down: a row number can point at another pod after the next `lium ps`, and the new pod takes the old one's name.
 Stop if another pod in that list has this `id` as its `name`: the CLI could pick that one. Create or rename no pod until the move is sent.
 
-Report files as recovered only when `lium bk restore-logs NEW_POD_ID` shows the restore as `COMPLETED`.
+Report files as recovered only when `lium bk restore-logs NEW_POD_ID` shows the restore as `COMPLETED` with an empty Error column, and the files the user needs are in the `restored` folder (ask which ones, then look with `lium exec`). `COMPLETED` with an error means that files can be missing: tell the user the error.
 
 If the move ends in a timeout or any server error (`api_timeout`, `rent_outcome_unknown`, `server_error` or `Server error: 5xx`), **remove no pod and don't repeat the move**, whatever the error's message or hint says: the old pod may hold the only copy of the files. Show the user what `lium ps` lists and contact Lium support with the original pod ID.
 
