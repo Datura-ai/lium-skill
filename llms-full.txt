@@ -1707,8 +1707,16 @@ Works while the machine or its container runtime is down, after a failed reboot,
 It rents a machine with the same GPUs, restores the latest backup into the folder `restored` of the pod's volume and **deletes the old pod**.
 
 Before `--yes`, tell the user all of this and ask, and always ask before `--empty`:
-- Only the backed-up folder comes back (`lium bk show POD_ID` shows it). Every other file on the old pod is lost, and so is anything written after that backup. An attached volume moves with the pod.
+- Only the folder in that backup comes back (the command below shows which one). Every other file on the old pod is lost, and so is anything written after that backup. An attached volume moves with the pod.
 - A Reserved pod's term ends with the move and its deposit may be lost.
+
+```bash
+curl -fsS "https://lium.io/api/pods/$POD_ID/move-targets" -H "X-API-Key: $LIUM_API_KEY" \
+  | jq '{backup_path, backup_completed_at}'
+```
+
+`backup_completed_at` null: no backup. `backup_path` null, or the call fails: say that you don't know which folder comes back.
+Don't take it from `lium bk show`: that is the current schedule, which may have changed since the backup.
 
 Pass the pod's full `id` from `lium ps --format json` as TARGET and write it down: a row number can point at another pod after the next `lium ps`, and the new pod takes the old one's name.
 
