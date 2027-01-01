@@ -631,25 +631,30 @@ lium move [OPTIONS] TARGET
 ```
 
 Works while the machine or its container runtime is down, after a failed reboot, and for a pod stopped for low balance (top up first); otherwise it is refused.
-It rents a machine with the same GPUs, restores the latest backup into the folder `restored` of the pod's volume and **deletes the old pod**.
+It rents a machine with the same GPUs, **deletes the old pod** and only starts the restore of the latest backup, into the folder `restored` of the new pod's volume. The new pod or the restore can still fail after that.
 
 Before `--yes`, tell the user all of this and ask, and always ask before `--empty`:
-- Only the folder in that backup comes back (the command below shows which one). Every other file on the old pod is lost, and so is anything written after that backup. An attached volume moves with the pod.
+- Only files that are in that backup can come back (the command below shows its folder). Lium's automatic backups leave out credentials and caches, such as `.env`, `.ssh`, `.aws` and `.cache`. Every other file on the old pod is lost, and so is anything written after that backup. An attached volume moves with the pod.
+- The new hourly price, which `--yes` accepts.
 - A Reserved pod's term ends with the move and its deposit may be lost.
 
 ```bash
 printf 'X-API-Key: %s' "$LIUM_API_KEY" \
   | curl -fsS "https://lium.io/api/pods/$POD_ID/move-targets" -H @- \
-  | jq '{backup_path, backup_completed_at}'
+  | jq '{backup_path, backup_completed_at, targets: [.targets[] | {executor_id, hourly_price}]}'
 ```
 
-`backup_completed_at` null: no backup. `backup_path` null, or the call fails: say that you don't know which folder comes back.
+It needs `LIUM_API_KEY` exported: `curl` doesn't read the CLI's config file. The first target is the cheapest; with `--to`, take that node's price.
+
+`backup_completed_at` null: no backup. `backup_path` null, or the call fails: say that you don't know which folder was backed up.
 Don't take it from `lium bk show`: that is the current schedule, which may have changed since the backup.
 The move restores the latest backup at that moment, which can be a newer one of another folder. So promise no file, and have the user accept that every file on the old pod may be lost.
 
 Pass the pod's full `id` from `lium ps --format json` as TARGET and write it down: a row number can point at another pod after the next `lium ps`, and the new pod takes the old one's name.
 
-If the move is not confirmed (`api_timeout` or `rent_outcome_unknown`), **remove no pod and don't repeat the move**, whatever the error's message or hint says: the old pod may hold the only copy of the files. Show the user what `lium ps` lists and contact Lium support with the original pod ID.
+Report files as recovered only when `lium bk restore-logs NEW_POD_ID` shows the restore as `COMPLETED`.
+
+If the move ends in a timeout or any server error (`api_timeout`, `rent_outcome_unknown`, `server_error` or `Server error: 5xx`), **remove no pod and don't repeat the move**, whatever the error's message or hint says: the old pod may hold the only copy of the files. Show the user what `lium ps` lists and contact Lium support with the original pod ID.
 
 Code `no_move_target`: nothing free with these GPUs, nothing moved.
 
@@ -1071,7 +1076,7 @@ form accepts is **not** uniform:
 | Form | Example | Accepted by |
 |------|---------|-------------|
 | Name / HUID / UUID | `lium ssh eager-wolf-aa` | every command |
-| Index from the last `lium ps` | `lium ssh 1` | `ssh`, `exec`, `scp`, `rsync`, `rm`, `reboot`, `update`, `port-forward`, `bk *`, `audit --pod` (since 0.0.37) — **not** `ps`, `describe` or `logs` |
+| Index from the last `lium ps` | `lium ssh 1` | `ssh`, `exec`, `scp`, `rsync`, `rm`, `reboot`, `move`, `update`, `port-forward`, `bk *`, `audit --pod` (since 0.0.37) — **not** `ps`, `describe` or `logs` |
 | Comma list | `lium exec 1,2,3 "cmd"` | `TARGETS` commands only |
 | All | `lium exec all "cmd"` | `TARGETS` commands only |
 
