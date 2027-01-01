@@ -631,8 +631,17 @@ lium move [OPTIONS] TARGET
 ```
 
 Works while the machine or its container runtime is down, after a failed reboot, and for a pod stopped for low balance (top up first); otherwise it is refused.
-It rents a machine with the same GPUs, restores the latest backup into the folder `restored` of the pod's volume and **deletes the old pod**. Files written after that backup are lost, so ask the user before `--yes`, and always before `--empty`.
-No answer from the API: check `lium ps`, then run the same command again; a repeated move never rents a second pod. Nothing free with these GPUs: code `no_move_target`, nothing moved.
+It rents a machine with the same GPUs, restores the latest backup into the folder `restored` of the pod's volume and **deletes the old pod**.
+
+Before `--yes`, tell the user all of this and ask, and always ask before `--empty`:
+- Only the backed-up folder comes back (`lium bk show POD_ID` shows it). Every other file on the old pod is lost, and so is anything written after that backup. An attached volume moves with the pod.
+- A Reserved pod's term ends with the move and its deposit may be lost.
+
+Pass the pod's full `id` from `lium ps --format json` as TARGET and write it down: a row number can point at another pod after the next `lium ps`, and the new pod takes the old one's name.
+
+If the move is not confirmed (`api_timeout` or `rent_outcome_unknown`), **remove no pod and don't repeat the move**, whatever the error's message or hint says: the old pod may hold the only copy of the files. Show the user what `lium ps` lists and contact Lium support with the original pod ID.
+
+Code `no_move_target`: nothing free with these GPUs, nothing moved.
 
 ## lium update
 
