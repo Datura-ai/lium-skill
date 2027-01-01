@@ -635,7 +635,7 @@ It rents a machine with the same GPUs, **deletes the old pod** and only starts t
 
 Before `--yes`, tell the user all of this and ask, and always ask before `--empty`:
 - Only files that are in that backup can come back (the command below shows its folder). Lium's automatic backups leave out credentials and caches, such as `.env`, `.ssh`, `.aws` and `.cache`. Every other file on the old pod is lost, and so is anything written after that backup. An attached volume moves with the pod.
-- The new hourly price. `--yes` accepts the price at the moment of the move, so have the user accept that it may be higher than the one shown. If they don't, let them run the command themselves without `--yes`: it shows the current price and asks, and a price that rises after that stops the move.
+- The new hourly price. `--yes` accepts the price at the moment of the move, so have the user accept that it may be higher than the one shown. If they don't, let them run the command themselves without `--yes`: it shows the current price and asks. A rise of more than $0.01 per GPU-hour after that stops the move; a smaller rise can still be charged.
 - A Reserved pod's term ends with the move and its deposit may be lost.
 
 ```bash
