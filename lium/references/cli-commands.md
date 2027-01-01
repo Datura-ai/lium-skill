@@ -23,6 +23,7 @@ binary's own `--help`; nothing here is extrapolated. When a newer CLI ships,
 - [lium logs](#lium-logs)
 - [lium port-forward](#lium-port-forward)
 - [lium reboot](#lium-reboot)
+- [lium move](#lium-move)
 - [lium update](#lium-update)
 - [lium templates](#lium-templates)
 - [lium volumes](#lium-volumes)
@@ -615,6 +616,23 @@ lium reboot [OPTIONS] [TARGETS]
 ```
 
 A reboot ends the processes and can delete files on the pod. Keep a copy of what you can't lose outside Lium.
+
+## lium move
+
+Move a pod whose machine is down to another machine (CLI v0.62.0 or later).
+
+```bash
+lium move [OPTIONS] TARGET
+  TARGET      Pod name/ID or index (one pod)
+  --to NODE   Node ID or HUID, one of the 10 cheapest free ones. Default: the cheapest
+  -y, --yes   Skip the prompt and accept the machine's price
+  --empty     With --yes: move a pod that has no backup. Its files are lost
+  --json      Print the new pod as JSON
+```
+
+Works while the machine or its container runtime is down, after a failed reboot, and for a pod stopped for low balance (top up first); otherwise it is refused.
+It rents a machine with the same GPUs, restores the latest backup into the folder `restored` of the pod's volume and **deletes the old pod**. Files written after that backup are lost, so ask the user before `--yes`, and always before `--empty`.
+No answer from the API: check `lium ps`, then run the same command again; a repeated move never rents a second pod. Nothing free with these GPUs: code `no_move_target`, nothing moved.
 
 ## lium update
 
