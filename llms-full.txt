@@ -1728,7 +1728,7 @@ Stop if another pod in that list has this `id` as its `name`: the CLI could pick
 
 Report files as recovered only when `lium bk restore-logs NEW_POD_ID` shows the restore as `COMPLETED` with an empty Error column, and the files the user needs are in the `restored` folder (ask which ones, then look with `lium exec`). `COMPLETED` with an error means that files can be missing: tell the user the error.
 
-If the move ends in a timeout or any server error (`api_timeout`, `rent_outcome_unknown`, `server_error` or `Server error: 5xx`), **remove no pod and don't repeat the move**, whatever the error's message or hint says: the old pod may hold the only copy of the files. Show the user what `lium ps` lists and contact Lium support with the original pod ID.
+If `lium move` fails with anything but `Nothing was moved`, **remove neither pod and don't repeat the move**, even if the message or hint says to (for example `this pod's delete is still running. Press Move again…`): the old pod may hold the only copy of the files. This covers timeouts, `rent_outcome_unknown` and every `409` or `5xx`; without `--json` the CLI doesn't print the code. Show the user the message and what `lium ps` lists, and contact Lium support with the original pod ID.
 
 Code `no_move_target`: nothing moved. Either no free machine has these GPUs, or the `--to` node isn't among the 10 cheapest free ones (leave `--to` out).
 
