@@ -425,7 +425,7 @@ Use the pod **name** (e.g. `lunar-lion-4c`) from `lium ps` output for targeting 
 
 #### `-y` Exists on the Destructive Commands
 
-`lium rm`, `lium up`, `lium fund`, `lium volumes rm`, `lium bk set/rm/restore` all
+`lium rm`, `lium up`, `lium move`, `lium fund`, `lium volumes rm`, `lium bk set/rm/restore` all
 take `-y, --yes`. A piped `yes` is not approval — always pass `-y`:
 
 ```bash
@@ -731,6 +731,8 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   the restore within seven days of the deletion, and do not delete its workspace before
   that, or the restore is refused. Keep a copy of what you can't lose,
   checkpoints too, outside Lium.
+- **Machine down?** `lium move` puts the pod on another machine and deletes the old one.
+  Read [lium move](references/cli-commands.md#lium-move) first: what is lost, what to ask the user.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download

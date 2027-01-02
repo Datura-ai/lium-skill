@@ -427,7 +427,7 @@ Use the pod **name** (e.g. `lunar-lion-4c`) from `lium ps` output for targeting 
 
 #### `-y` Exists on the Destructive Commands
 
-`lium rm`, `lium up`, `lium fund`, `lium volumes rm`, `lium bk set/rm/restore` all
+`lium rm`, `lium up`, `lium move`, `lium fund`, `lium volumes rm`, `lium bk set/rm/restore` all
 take `-y, --yes`. A piped `yes` is not approval — always pass `-y`:
 
 ```bash
@@ -733,6 +733,8 @@ Observed on the default `daturaai/pytorch` templates (Ubuntu 24.04). Check with
   the restore within seven days of the deletion, and do not delete its workspace before
   that, or the restore is refused. Keep a copy of what you can't lose,
   checkpoints too, outside Lium.
+- **Machine down?** `lium move` puts the pod on another machine and deletes the old one.
+  Read [lium move](references/cli-commands.md#lium-move) first: what is lost, what to ask the user.
 - **Weights: `HF_HOME=/workspace/hf` + `hf_transfer`.**
   `pip install "huggingface_hub[hf_transfer]"`, then
   `export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1` before any download
@@ -1094,6 +1096,7 @@ binary's own `--help`; nothing here is extrapolated. When a newer CLI ships,
 - [lium logs](#lium-logs)
 - [lium port-forward](#lium-port-forward)
 - [lium reboot](#lium-reboot)
+- [lium move](#lium-move)
 - [lium update](#lium-update)
 - [lium templates](#lium-templates)
 - [lium volumes](#lium-volumes)
@@ -1687,6 +1690,62 @@ lium reboot [OPTIONS] [TARGETS]
 
 A reboot ends the processes and can delete files on the pod. Keep a copy of what you can't lose outside Lium.
 
+## lium move
+
+Move a pod whose machine is down to another machine (CLI v0.62.0 or later).
+
+```bash
+lium move [OPTIONS] TARGET
+  TARGET      Pod name/ID or index (one pod)
+  --to NODE   Node ID or HUID, one of the 10 cheapest free ones. Default: the cheapest
+  -y, --yes   Skip the prompt and accept the machine's price
+  --empty     With --yes: move a pod that has no backup. Its files are lost
+  --json      Print the new pod as JSON
+```
+
+Works while the machine or its container runtime is down, after a failed reboot, and for a pod stopped for low balance (top up first); otherwise it is refused. A cluster pod can't be moved.
+It rents a machine with the same GPUs, **deletes the old pod** and only starts the restore of the latest backup, into the folder `restored` of the new pod's volume. The new pod or the restore can still fail after that.
+
+Before `--yes`, tell the user all of this and ask, and always ask before `--empty`:
+- Only files that are in that backup can come back (the command below shows its folder). Lium's automatic backups leave out credentials and caches, such as `.env`, `.ssh`, `.aws` and `.cache`. Every other file on the old pod is lost, and so is anything written after that backup. An attached volume moves with the pod.
+- The new hourly price. `--yes` accepts the price at the moment of the move, so have the user accept that it may be higher than the one shown. If they don't, let them run the command themselves without `--yes`: it shows the current price and asks. A rise of more than $0.01 per GPU-hour after that stops the move; a smaller rise can still be charged.
+- A Reserved pod's term ends with the move and its deposit may be lost.
+
+```bash
+set -o pipefail
+printf 'X-API-Key: %s' "$LIUM_API_KEY" \
+  | curl -fsS "https://lium.io/api/pods/$POD_ID/move-targets" -H @- \
+  | jq '{backup_path, backup_completed_at, targets: [.targets[] | {executor_id, hourly_price}]}'
+```
+
+It needs `LIUM_API_KEY` exported: `curl` doesn't read the CLI's config file. The first target is the cheapest; with `--to`, take that node's price.
+
+`backup_completed_at` null: no backup that this move can restore. Before `--empty`, list the pod's completed backups (`lium bk logs` shows only the newest 10 entries, failed ones too):
+
+```bash
+set -o pipefail
+printf 'X-API-Key: %s' "$LIUM_API_KEY" \
+  | curl -fsS "https://lium.io/api/backup-logs/pod/$POD_ID?limit=100&page=1" -H @- \
+  | jq '{has_next, completed: [.items[] | select(.status == "COMPLETED" and .deletion_state == null) | {id, completed_at, expired_at}]}'
+```
+
+While `has_next` is true, read the next `page`. A backup listed here, for example of a folder outside the volume, is not restored by the move. Tell the user about each one and its ID, and go on only if they still want to. If the command for any page exits with an error or prints nothing, say that you couldn't check, and don't use `--empty`.
+
+`backup_path` null, or the call fails: say that you don't know which folder was backed up.
+Don't take it from `lium bk show`: that is the current schedule, which may have changed since the backup.
+The move restores the latest backup at that moment, which can be a newer one of another folder. So promise no file, and have the user accept that every file on the old pod may be lost.
+
+Pass the pod's full `id` from `lium ps --format json` as TARGET and write it down: a row number can point at another pod after the next `lium ps`, and the new pod takes the old one's name.
+Stop if another pod in that list has this `id` as its `name`: the CLI could pick that one. Create or rename no pod until the move is sent.
+
+Report files as recovered only when `lium bk restore-logs NEW_POD_ID` shows the restore as `COMPLETED` with an empty Error column, and the files the user needs are in the `restored` folder (ask which ones, then look with `lium exec`). `COMPLETED` with an error means that files can be missing: tell the user the error.
+
+Pass `--json` to `lium move`, so that a failure carries its code. If it fails with anything but `Nothing was moved` or the three refusals below, **remove neither pod and don't repeat the move**, even if the message or hint says to (for example `this pod's delete is still running. Press Move again…`): the old pod may hold the only copy of the files. This covers timeouts, `rent_outcome_unknown` and every other `409` or `5xx`. Show the user the message and what `lium ps` lists, and contact Lium support with the original pod ID.
+
+Three refusals also moved nothing, without saying so: `price_changed`, `backup_gone` and `Insufficient balance`. Tell the user why, and move again only if they approve, with the new price or backup in front of them.
+
+Code `no_move_target`: nothing moved. Either no free machine has these GPUs, or the `--to` node isn't among the 10 cheapest free ones (leave `--to` out).
+
 ## lium update
 
 Update the configuration of a running pod.
@@ -2105,7 +2164,7 @@ form accepts is **not** uniform:
 | Form | Example | Accepted by |
 |------|---------|-------------|
 | Name / HUID / UUID | `lium ssh eager-wolf-aa` | every command |
-| Index from the last `lium ps` | `lium ssh 1` | `ssh`, `exec`, `scp`, `rsync`, `rm`, `reboot`, `update`, `port-forward`, `bk *`, `audit --pod` (since 0.0.37) — **not** `ps`, `describe` or `logs` |
+| Index from the last `lium ps` | `lium ssh 1` | `ssh`, `exec`, `scp`, `rsync`, `rm`, `reboot`, `move`, `update`, `port-forward`, `bk *`, `audit --pod` (since 0.0.37) — **not** `ps`, `describe` or `logs` |
 | Comma list | `lium exec 1,2,3 "cmd"` | `TARGETS` commands only |
 | All | `lium exec all "cmd"` | `TARGETS` commands only |
 
